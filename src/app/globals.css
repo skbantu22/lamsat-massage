@@ -1,0 +1,66 @@
+@import "tailwindcss";
+
+@theme {
+  --color-gold: #d4af37;
+  --color-gold-light: #f0d878;
+  --color-gold-deep: #a8842a;
+  --color-ink: #0d0a06;
+  --color-coal: #171208;
+  --color-bark: #241b0e;
+  --color-cream: #f7f1e3;
+  --color-sand: #e9dcc0;
+  --color-muted-gold: #b49b5e;
+
+  --font-display: "Amiri", "Playfair Display", Georgia, serif;
+  --font-body: "Cairo", "Segoe UI", system-ui, sans-serif;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--color-ink);
+  color: var(--color-cream);
+  font-family: var(--font-body);
+}
+
+/* Gold gradient text */
+.text-gold-grad {
+  background: linear-gradient(120deg, #f6e27a 0%, #d4af37 45%, #b8860b 70%, #f0d878 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Thin gold divider with lotus dot */
+.gold-rule {
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #d4af37 30%, #d4af37 70%, transparent);
+}
+
+/* Subtle pattern: faint diagonal sheen on dark sections */
+.sheen {
+  background-image: repeating-linear-gradient(
+    135deg,
+    rgba(212, 175, 55, 0.04) 0px,
+    rgba(212, 175, 55, 0.04) 1px,
+    transparent 1px,
+    transparent 14px
+  );
+}
+
+/* Hero image warm overlay */
+.hero-shade {
+  background: linear-gradient(
+    180deg,
+    rgba(13, 10, 6, 0.82) 0%,
+    rgba(13, 10, 6, 0.55) 45%,
+    rgba(13, 10, 6, 0.92) 100%
+  );
+}
+
+::selection {
+  background: #d4af37;
+  color: #0d0a06;
+}
