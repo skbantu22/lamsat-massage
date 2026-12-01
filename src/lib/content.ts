@@ -1,31 +1,23 @@
-// Lamsat Somuah Al Rafahia Massage — single source of truth for all site text.
-// Prices are FIXED (client spec 2026-12-01). Edit values here and the whole site updates.
-// Language: 'ar' (default, RTL) | 'en' (LTR).
+/* Content model for Lamsat Somuah Al Rafahia Massage.
+ * public/content.json is the single source of truth. The public site fetches
+ * it at runtime (cache: no-store) and deep-merges over DEFAULT_CONTENT, so
+ * the site never breaks if the file is missing or malformed. The admin panel
+ * edits the same file and commits it to GitHub (see /api/admin/save). */
 
 export type Lang = 'ar' | 'en';
 
-export const site = {
-  nameAr: 'مركز لمسة شموع الرفاهية للمساج',
-  nameEn: 'Lamsat Somuah Al Rafahia Massage',
-  shortAr: 'لمسة شموع الرفاهية',
-  shortEn: 'Lamsat Massage',
-  phoneDisplay: '0545266935',
-  phoneIntl: '+966545266935',
-  waNumber: '966545266935',
-  mapsUrl:
-    'https://www.google.com/maps/search/?api=1&query=Lamsat+Somuah+Al+Rafahia+Massage+Al+Safa+Jeddah',
-  heroImage:
-    'https://images.unsplash.com/photo-1544161515-4ab6ce6db874?q=80&w=1600&auto=format&fit=crop',
-  spaImage:
-    'https://images.unsplash.com/photo-1600334129128-685c5582fd35?q=80&w=1200&auto=format&fit=crop',
-} as const;
-
-export const waLink = (lang: Lang) =>
-  `https://wa.me/${site.waNumber}?text=${encodeURIComponent(
-    lang === 'ar'
-      ? 'مرحباً، أريد حجز موعد في مركز لمسة شموع الرفاهية للمساج'
-      : 'Hello, I would like to book an appointment at Lamsat Massage Center',
-  )}`;
+export interface SiteInfo {
+  nameAr: string;
+  nameEn: string;
+  shortAr: string;
+  shortEn: string;
+  phoneDisplay: string;
+  phoneIntl: string;
+  waNumber: string;
+  mapsUrl: string;
+  heroImage: string;
+  spaImage: string;
+}
 
 export interface Service {
   id: string;
@@ -43,6 +35,89 @@ export interface Package {
   price: number | null; // null = price on enquiry
   featured?: boolean;
 }
+
+export interface WhyItem {
+  title: string;
+  desc: string;
+}
+
+export interface LangContent {
+  dir: 'rtl' | 'ltr';
+  nav: {
+    services: string;
+    prices: string;
+    why: string;
+    location: string;
+    contact: string;
+    book: string;
+  };
+  topbar: { hours: string; payment: string };
+  hero: {
+    eyebrow: string;
+    title: string;
+    subtitle: string;
+    ctaBook: string;
+    ctaCall: string;
+    priceFrom: string;
+    currency: string;
+    badges: string[];
+  };
+  services: { title: string; subtitle: string; bookService: string };
+  pricing: {
+    title: string;
+    subtitle: string;
+    currency: string;
+    perSession: string;
+    popular: string;
+    book: string;
+    enquiry: string;
+    note: string;
+  };
+  why: { title: string; subtitle: string; items: WhyItem[] };
+  location: {
+    title: string;
+    addressLabel: string;
+    address: string;
+    city: string;
+    hoursLabel: string;
+    hours: string;
+    phoneLabel: string;
+    mapsButton: string;
+    paymentLabel: string;
+    payment: string;
+  };
+  contact: { title: string; subtitle: string; waButton: string; callButton: string };
+  footer: { tagline: string; quickLinks: string; contactTitle: string; rights: string };
+}
+
+export interface SiteContent {
+  version: number;
+  updatedAt: string;
+  site: SiteInfo;
+  services: Service[];
+  packages: Package[];
+  content: { ar: LangContent; en: LangContent };
+}
+
+export const SERVICE_ICONS: Service['icon'][] = ['oil', 'lotion', 'bath', 'nails', 'relax', 'thai'];
+
+/* ---- Default data (the original hardcoded content, kept verbatim) ---- */
+
+export const site = {
+  nameAr: 'مركز لمسة شموع الرفاهية للمساج',
+  nameEn: 'Lamsat Somuah Al Rafahia Massage',
+  shortAr: 'لمسة شموع الرفاهية',
+  shortEn: 'Lamsat Massage',
+  phoneDisplay: '0545266935',
+  phoneIntl: '+966545266935',
+  waNumber: '966545266935',
+  mapsUrl:
+    'https://www.google.com/maps/search/?api=1&query=Lamsat+Somuah+Al+Rafahia+Massage+Al+Safa+Jeddah',
+  heroImage:
+    'https://images.unsplash.com/photo-1544161515-4ab6ce6db874?q=80&w=1600&auto=format&fit=crop',
+  spaImage:
+    'https://images.unsplash.com/photo-1600334129128-685c5582fd35?q=80&w=1200&auto=format&fit=crop',
+} as const;
 
 export const services: Service[] = [
   {
@@ -342,3 +417,138 @@ export const content = {
 } as const;
 
 export type Content = (typeof content)['ar'];
+
+/** The fallback content — the original hardcoded data, deep-cloned so the
+ * `as const` readonly types do not leak into the mutable model. */
+export const DEFAULT_CONTENT: SiteContent = JSON.parse(
+  JSON.stringify({ version: 1, updatedAt: '', site, services, packages, content })
+);
+
+export function isPlainObject(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
+
+function arEnText(v: unknown): { ar: string; en: string } | null {
+  if (!isPlainObject(v)) return null;
+  if (typeof v.ar !== 'string' || typeof v.en !== 'string') return null;
+  return { ar: v.ar, en: v.en };
+}
+
+/** Deep-merge a partial content payload over the defaults. Arrays replace
+ * (when valid); unknown keys are ignored so a bad file cannot break the site. */
+export function mergeContent(partial: unknown): SiteContent {
+  const base: SiteContent = JSON.parse(JSON.stringify(DEFAULT_CONTENT));
+  if (!isPlainObject(partial)) return base;
+  if (typeof partial.version === 'number') base.version = partial.version;
+  if (typeof partial.updatedAt === 'string') base.updatedAt = partial.updatedAt;
+
+  if (isPlainObject(partial.site)) {
+    for (const [k, v] of Object.entries(partial.site)) {
+      if (k in base.site && typeof v === 'string' && v.trim() !== '') {
+        (base.site as unknown as Record<string, string>)[k] = v;
+      }
+    }
+  }
+
+  if (Array.isArray(partial.services)) {
+    const list = (partial.services as unknown[])
+      .filter((s): s is Service => {
+        if (!isPlainObject(s)) return false;
+        return typeof s.id === 'string' && s.id !== '' && arEnText(s.name) !== null && arEnText(s.desc) !== null;
+      })
+      .map((s) => ({
+        id: s.id as string,
+        icon: SERVICE_ICONS.includes(s.icon as Service['icon'])
+          ? (s.icon as Service['icon'])
+          : 'oil',
+        name: arEnText(s.name)!,
+        desc: arEnText(s.desc)!,
+        ...(arEnText(s.priceNote) ? { priceNote: arEnText(s.priceNote)! } : {}),
+      }));
+    if (list.length > 0) base.services = list;
+  }
+
+  if (Array.isArray(partial.packages)) {
+    const list = (partial.packages as unknown[])
+      .filter((p): p is Package => {
+        if (!isPlainObject(p)) return false;
+        return typeof p.id === 'string' && p.id !== '' && arEnText(p.name) !== null && arEnText(p.desc) !== null;
+      })
+      .map((p) => ({
+        id: p.id as string,
+        name: arEnText(p.name)!,
+        duration: arEnText(p.duration) ?? { ar: '', en: '' },
+        desc: arEnText(p.desc)!,
+        price:
+          typeof p.price === 'number' && p.price >= 0
+            ? p.price
+            : p.price === null
+              ? null
+              : 0,
+        ...(p.featured === true ? { featured: true as const } : {}),
+      }));
+    if (list.length > 0) base.packages = list;
+  }
+
+  if (isPlainObject(partial.content)) {
+    for (const langKey of ['ar', 'en'] as const) {
+      const src = partial.content[langKey];
+      if (!isPlainObject(src)) continue;
+      const dst = base.content[langKey];
+      const mergeStrings = (section: string, keys: string[]) => {
+        const s = src[section];
+        if (!isPlainObject(s)) return;
+        for (const k of keys) {
+          if (typeof s[k] === 'string' && (dst[section as keyof LangContent] as Record<string, unknown>)[k] !== undefined) {
+            ((dst[section as keyof LangContent] as Record<string, unknown>)[k] as string) = s[k] as string;
+          }
+        }
+      };
+      mergeStrings('nav', ['services', 'prices', 'why', 'location', 'contact', 'book']);
+      mergeStrings('topbar', ['hours', 'payment']);
+      mergeStrings('hero', ['eyebrow', 'title', 'subtitle', 'ctaBook', 'ctaCall', 'priceFrom', 'currency']);
+      mergeStrings('services', ['title', 'subtitle', 'bookService']);
+      mergeStrings('pricing', ['title', 'subtitle', 'currency', 'perSession', 'popular', 'book', 'enquiry', 'note']);
+      mergeStrings('why', ['title', 'subtitle']);
+      mergeStrings('location', ['title', 'addressLabel', 'address', 'city', 'hoursLabel', 'hours', 'phoneLabel', 'mapsButton', 'paymentLabel', 'payment']);
+      mergeStrings('contact', ['title', 'subtitle', 'waButton', 'callButton']);
+      mergeStrings('footer', ['tagline', 'quickLinks', 'contactTitle', 'rights']);
+      // Hero badges (string array) and why items (array of title/desc).
+      const heroSrc = src.hero;
+      if (isPlainObject(heroSrc) && Array.isArray(heroSrc.badges)) {
+        const badges = heroSrc.badges.filter((b): b is string => typeof b === 'string');
+        if (badges.length > 0) dst.hero.badges = badges;
+      }
+      const whySrc = src.why;
+      if (isPlainObject(whySrc) && Array.isArray(whySrc.items)) {
+        const items = (whySrc.items as unknown[])
+          .filter(
+            (it): it is WhyItem =>
+              isPlainObject(it) && typeof it.title === 'string' && typeof it.desc === 'string'
+          )
+          .map((it) => ({ title: it.title, desc: it.desc }));
+        if (items.length > 0) dst.why.items = items;
+      }
+    }
+  }
+  return base;
+}
+
+/** Client-side fetch of /content.json with graceful fallback to defaults. */
+export async function fetchContent(): Promise<SiteContent> {
+  try {
+    const res = await fetch('/content.json', { cache: 'no-store' });
+    if (!res.ok) return JSON.parse(JSON.stringify(DEFAULT_CONTENT));
+    const data: unknown = await res.json();
+    return mergeContent(data);
+  } catch {
+    return JSON.parse(JSON.stringify(DEFAULT_CONTENT));
+  }
+}
+
+export const waLink = (lang: Lang, waNumber: string) =>
+  `https://wa.me/${waNumber}?text=${encodeURIComponent(
+    lang === 'ar'
+      ? 'مرحباً، أريد حجز موعد في مركز لمسة شموع الرفاهية للمساج'
+      : 'Hello, I would like to book an appointment at Lamsat Massage Center'
+  )}`;

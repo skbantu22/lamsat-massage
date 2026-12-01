@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { content, packages, services, site, waLink, type Lang } from '@/lib/content';
+import { fetchContent, waLink, type Lang, type SiteContent } from '@/lib/content';
 
 /* ---------------- SVG icons ---------------- */
 
@@ -112,13 +112,34 @@ function ServiceIcon({ icon, className = 'h-9 w-9' }: { icon: string; className?
 
 export default function Home() {
   const [lang, setLang] = useState<Lang>('ar');
-  const t = content[lang];
+  const [data, setData] = useState<SiteContent | null>(null);
   const isAr = lang === 'ar';
 
+  // Content lives in public/content.json (admin-editable); the defaults in
+  // src/lib/content.ts are the fallback if the file is missing or broken.
   useEffect(() => {
+    fetchContent().then(setData);
+  }, []);
+
+  useEffect(() => {
+    if (!data) return;
     document.documentElement.lang = lang;
-    document.documentElement.dir = t.dir;
-  }, [lang, t.dir]);
+    document.documentElement.dir = data.content[lang].dir;
+  }, [lang, data]);
+
+  if (!data) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-ink">
+        <p className="font-display text-xl font-bold text-gold">…</p>
+      </div>
+    );
+  }
+
+  const t = data.content[lang];
+  const { site, services, packages } = data;
+  // Hero "from" price = cheapest priced package (99 with the default data).
+  const priced = packages.filter((pk) => pk.price !== null);
+  const fromPrice = priced.length ? Math.min(...priced.map((pk) => pk.price as number)) : 99;
 
   return (
     <div dir={t.dir} className="min-h-screen bg-ink font-body text-cream">
@@ -182,7 +203,7 @@ export default function Home() {
               </button>
             </div>
             <a
-              href={waLink(lang)}
+              href={waLink(lang, site.waNumber)}
               target="_blank"
               rel="noopener"
               className="hidden items-center gap-2 rounded-sm bg-[#25d366] px-4 py-2 text-sm font-bold text-white shadow-lg shadow-black/40 transition hover:brightness-110 sm:inline-flex"
@@ -218,7 +239,7 @@ export default function Home() {
 
           <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
             <a
-              href={waLink(lang)}
+              href={waLink(lang, site.waNumber)}
               target="_blank"
               rel="noopener"
               className="inline-flex w-full items-center justify-center gap-2 rounded-sm bg-[#25d366] px-7 py-3.5 text-base font-bold text-white shadow-xl shadow-black/50 transition hover:brightness-110 sm:w-auto"
@@ -238,7 +259,7 @@ export default function Home() {
           <div className="mt-8 inline-flex flex-col items-center gap-1 rounded-sm border border-gold/40 bg-black/50 px-6 py-3">
             <span className="text-xs text-sand">{t.hero.priceFrom}</span>
             <span className="font-display text-3xl font-bold text-gold" dir="ltr">
-              99 <span className="text-lg">{t.hero.currency}</span>
+              {fromPrice} <span className="text-lg">{t.hero.currency}</span>
             </span>
           </div>
 
@@ -279,7 +300,7 @@ export default function Home() {
                 </p>
               )}
               <a
-                href={waLink(lang)}
+                href={waLink(lang, site.waNumber)}
                 target="_blank"
                 rel="noopener"
                 className="mt-5 inline-flex items-center gap-2 text-sm font-bold text-gold transition hover:text-gold-light"
@@ -319,14 +340,20 @@ export default function Home() {
                 <p className="mt-1 text-xs text-sand/80">{p.duration[lang]}</p>
                 <p className="mt-3 flex-1 text-sm leading-relaxed text-sand/85">{p.desc[lang]}</p>
                 <div className="mt-5 border-t border-gold/20 pt-4 text-center">
-                  <span className="font-display text-4xl font-bold text-gold" dir="ltr">
-                    {p.price}
-                  </span>
-                  <span className="ms-1 text-sm font-bold text-gold-light">{t.pricing.currency}</span>
-                  <span className="block text-xs text-sand/70">{t.pricing.perSession}</span>
+                  {p.price === null ? (
+                    <span className="font-display text-2xl font-bold text-gold">{t.pricing.enquiry}</span>
+                  ) : (
+                    <>
+                      <span className="font-display text-4xl font-bold text-gold" dir="ltr">
+                        {p.price}
+                      </span>
+                      <span className="ms-1 text-sm font-bold text-gold-light">{t.pricing.currency}</span>
+                      <span className="block text-xs text-sand/70">{t.pricing.perSession}</span>
+                    </>
+                  )}
                 </div>
                 <a
-                  href={waLink(lang)}
+                  href={waLink(lang, site.waNumber)}
                   target="_blank"
                   rel="noopener"
                   className={`mt-5 inline-flex items-center justify-center gap-2 rounded-sm px-4 py-2.5 text-sm font-bold transition ${
@@ -442,7 +469,7 @@ export default function Home() {
         <p className="mx-auto mt-4 max-w-xl text-sand/90">{t.contact.subtitle}</p>
         <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
           <a
-            href={waLink(lang)}
+            href={waLink(lang, site.waNumber)}
             target="_blank"
             rel="noopener"
             className="inline-flex w-full items-center justify-center gap-2 rounded-sm bg-[#25d366] px-8 py-4 text-base font-bold text-white shadow-xl shadow-black/50 transition hover:brightness-110 sm:w-auto"
@@ -497,7 +524,7 @@ export default function Home() {
 
       {/* Floating WhatsApp */}
       <a
-        href={waLink(lang)}
+        href={waLink(lang, site.waNumber)}
         target="_blank"
         rel="noopener"
         aria-label="WhatsApp"
